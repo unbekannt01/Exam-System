@@ -1,0 +1,116 @@
+.exam-access-container {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 100vh;
+  background: #f5f5f5;
+  padding: 20px;
+}
+
+.exam-access-card {
+  background: white;
+  padding: 40px;
+  border-radius: 10px;
+  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+  max-width: 600px;
+  width: 100%;
+}
+
+.exam-access-card h1 {
+  color: #333;
+  margin-bottom: 15px;
+}
+
+.description {
+  color: #666;
+  line-height: 1.6;
+  margin-bottom: 30px;
+}
+
+.exam-details {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  margin-bottom: 30px;
+  padding: 20px;
+  background: #f9f9f9;
+  border-radius: 8px;
+}
+
+.detail-item {
+  display: flex;
+  flex-direction: column;
+}
+
+.detail-item .label {
+  font-weight: 600;
+  color: #555;
+  margin-bottom: 5px;
+}
+
+.detail-item .value {
+  color: #667eea;
+  font-size: 18px;
+  font-weight: 500;
+}
+
+.restrictions {
+  background: #fff3cd;
+  padding: 20px;
+  border-radius: 8px;
+  margin-bottom: 30px;
+  border-left: 4px solid #ffc107;
+}
+
+.restrictions h3 {
+  color: #856404;
+  margin-bottom: 15px;
+}
+
+.restrictions ul {
+  list-style: none;
+}
+
+.restrictions li {
+  color: #856404;
+  margin-bottom: 8px;
+  padding-left: 20px;
+  position: relative;
+}
+
+.restrictions li:before {
+  content: "⚠";
+  position: absolute;
+  left: 0;
+}
+
+.start-btn {
+  width: 100%;
+  padding: 15px;
+  background: #667eea;
+  color: white;
+  border: none;
+  border-radius: 5px;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.3s;
+}
+
+.start-btn:hover {
+  background: #5568d3;
+}
+
+.loading,
+.error-page {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 100vh;
+  font-size: 18px;
+  background: #f5f5f5;
+}
+
+.error-page {
+  color: #c33;
+}

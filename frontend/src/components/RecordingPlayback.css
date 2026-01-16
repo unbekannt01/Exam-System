@@ -1,0 +1,336 @@
+.recording-modal-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0, 0, 0, 0.7);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 9999;
+    padding: 20px;
+    backdrop-filter: blur(4px);
+  }
+  
+  .recording-modal {
+    background: white;
+    border-radius: 16px;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+    max-width: 800px;
+    width: 100%;
+    max-height: 90vh;
+    display: flex;
+    flex-direction: column;
+    animation: slideUp 0.3s ease-out;
+  }
+  
+  .recording-modal.full-size {
+    max-width: 95vw;
+    max-height: 95vh;
+  }
+  
+  @keyframes slideUp {
+    from {
+      opacity: 0;
+      transform: translateY(30px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+  
+  .modal-header {
+    padding: 25px;
+    border-bottom: 2px solid #e5e7eb;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+  }
+  
+  .header-content {
+    flex: 1;
+  }
+  
+  .modal-header h2 {
+    margin: 0 0 15px 0;
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: #1f2937;
+  }
+  
+  .recording-info {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  
+  .info-badge {
+    display: inline-block;
+    padding: 6px 14px;
+    border-radius: 8px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  
+  .info-badge.student-name {
+    background: #dbeafe;
+    color: #1e40af;
+    border: 1px solid #93c5fd;
+  }
+  
+  .info-badge.exam-title {
+    background: #fef3c7;
+    color: #92400e;
+    border: 1px solid #fcd34d;
+  }
+  
+  .info-badge.duration {
+    background: #d1fae5;
+    color: #065f46;
+    border: 1px solid #6ee7b7;
+  }
+  
+  .close-btn {
+    background: none;
+    border: none;
+    font-size: 2rem;
+    cursor: pointer;
+    color: #9ca3af;
+    transition: color 0.2s ease;
+    padding: 0;
+    width: 40px;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  
+  .close-btn:hover {
+    color: #1f2937;
+  }
+  
+  .loading-spinner {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 60px 20px;
+  }
+  
+  .spinner {
+    width: 50px;
+    height: 50px;
+    border: 4px solid #e5e7eb;
+    border-top-color: #1e40af;
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+  }
+  
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  
+  .error-message {
+    padding: 40px 20px;
+    text-align: center;
+    color: #ef4444;
+    font-size: 1.1rem;
+    font-weight: 500;
+  }
+  
+  .recording-player {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    background: #000;
+    padding: 20px;
+    overflow: hidden;
+  }
+  
+  .video-element {
+    width: 100%;
+    height: 100%;
+    max-height: 500px;
+    border-radius: 8px;
+    background: #000;
+    object-fit: contain;
+  }
+  
+  .player-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+    margin-top: 20px;
+    padding: 15px;
+    background: #f9fafb;
+    border-radius: 8px;
+  }
+  
+  .play-buttons {
+    display: flex;
+    gap: 10px;
+  }
+  
+  .progress-container {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  
+  .progress-slider {
+    width: 100%;
+    height: 6px;
+    border-radius: 3px;
+    background: #e5e7eb;
+    outline: none;
+    -webkit-appearance: none;
+    appearance: none;
+    cursor: pointer;
+  }
+  
+  .progress-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #1e40af;
+    cursor: pointer;
+    box-shadow: 0 2px 6px rgba(30, 64, 175, 0.4);
+  }
+  
+  .progress-slider::-moz-range-thumb {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #1e40af;
+    cursor: pointer;
+    border: none;
+    box-shadow: 0 2px 6px rgba(30, 64, 175, 0.4);
+  }
+  
+  .time-display {
+    text-align: center;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: #4b5563;
+    font-family: "Monaco", "Courier New", monospace;
+  }
+  
+  .control-buttons {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+  }
+  
+  .control-btn {
+    padding: 10px 20px;
+    border: none;
+    border-radius: 8px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    font-size: 0.95rem;
+  }
+  
+  .play-btn,
+  .pause-btn {
+    background: #1e40af;
+    color: white;
+    min-width: 120px;
+  }
+  
+  .play-btn:hover,
+  .pause-btn:hover {
+    background: #1e3a8a;
+    transform: translateY(-2px);
+  }
+  
+  .download-btn {
+    background: #0d9488;
+    color: white;
+    min-width: 120px;
+  }
+  
+  .download-btn:hover {
+    background: #0d7377;
+    transform: translateY(-2px);
+  }
+  
+  .recording-metadata {
+    padding: 20px 25px;
+    background: #f9fafb;
+    border-top: 2px solid #e5e7eb;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 15px;
+  }
+  
+  .metadata-item {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  
+  .metadata-item .label {
+    font-size: 0.85rem;
+    color: #9ca3af;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  
+  .metadata-item .value {
+    font-size: 0.95rem;
+    color: #1f2937;
+    font-weight: 500;
+    font-family: "Monaco", "Courier New", monospace;
+    word-break: break-all;
+  }
+  
+  @media (max-width: 768px) {
+    .recording-modal {
+      max-width: 100%;
+      max-height: 100vh;
+      border-radius: 0;
+    }
+  
+    .recording-modal.full-size {
+      max-width: 100%;
+      max-height: 100vh;
+    }
+  
+    .modal-header {
+      padding: 15px;
+    }
+  
+    .modal-header h2 {
+      font-size: 1.2rem;
+    }
+  
+    .recording-info {
+      flex-direction: column;
+    }
+  
+    .info-badge {
+      width: 100%;
+      text-align: center;
+    }
+  
+    .recording-player {
+      padding: 10px;
+    }
+  
+    .player-controls {
+      padding: 10px;
+    }
+  
+    .recording-metadata {
+      grid-template-columns: 1fr;
+    }
+  }
+  
