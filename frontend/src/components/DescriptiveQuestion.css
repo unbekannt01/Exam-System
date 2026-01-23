@@ -1,0 +1,251 @@
+.descriptive-question {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 20px 0;
+}
+
+.editor-container {
+  border: 2px solid #e0e7ff;
+  border-radius: 12px;
+  overflow: hidden;
+  background: white;
+  box-shadow: 0 4px 12px rgba(14, 165, 233, 0.1);
+}
+
+.editor-header {
+  background: linear-gradient(135deg, #f0f9ff 0%, #f5faff 100%);
+  color: #0d47a1;
+  padding: 14px 18px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.95rem;
+  font-weight: 600;
+  border-bottom: 2px solid #e0e7ff;
+  gap: 15px;
+}
+
+.editor-title {
+  color: #0d47a1;
+  font-weight: 700;
+  font-size: 1rem;
+}
+
+.char-count {
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  background: #e0f2fe;
+  color: #0d47a1;
+  transition: all 0.2s;
+}
+
+.char-count.good {
+  background: #d1fae5;
+  color: #065f46;
+}
+
+.char-count.insufficient {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.char-count.excessive {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.answer-textarea {
+  width: 100%;
+  padding: 18px;
+  background: #ffffff;
+  color: #1e293b;
+  font-family: "Segoe UI", "Tahoma", "Geneva", "Verdana", sans-serif;
+  font-size: 1rem;
+  border: none;
+  resize: vertical;
+  min-height: 300px;
+  line-height: 1.7;
+  color: #1e293b;
+  transition: all 0.2s;
+}
+
+.answer-textarea:focus {
+  outline: none;
+  background: #f8fafc;
+  box-shadow: inset 0 0 0 2px #0ea5e9;
+}
+
+.answer-textarea::placeholder {
+  color: #94a3b8;
+  font-style: italic;
+}
+
+.word-count-indicator {
+  padding: 12px 18px;
+  background: #f8fafc;
+  border-top: 1px solid #e0e7ff;
+}
+
+.progress-bar {
+  height: 8px;
+  background: #e2e8f0;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #0ea5e9 0%, #06b6d4 100%);
+  transition: width 0.3s ease;
+  border-radius: 4px;
+}
+
+.progress-fill.insufficient {
+  background: #ef4444;
+}
+
+.progress-fill.excessive {
+  background: #f97316;
+}
+
+.progress-fill.good {
+  background: #10b981;
+}
+
+.guidelines {
+  background: linear-gradient(135deg, #f0f9ff 0%, #f5faff 100%);
+  padding: 18px;
+  border-radius: 12px;
+  border-left: 4px solid #0ea5e9;
+  border: 1px solid #bfdbfe;
+  border-left: 4px solid #0ea5e9;
+}
+
+.guidelines h4 {
+  margin: 0 0 12px 0;
+  color: #0d47a1;
+  font-weight: 700;
+  font-size: 1rem;
+}
+
+.guidelines ul {
+  margin: 0;
+  padding-left: 20px;
+  color: #475569;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.guidelines li {
+  color: #475569;
+  line-height: 1.6;
+  font-weight: 500;
+}
+
+.feedback-display {
+  background: linear-gradient(135deg, #f0fdf4 0%, #f5fdf5 100%);
+  padding: 20px;
+  border-radius: 12px;
+  border: 2px solid #86efac;
+  border-left: 4px solid #10b981;
+}
+
+.feedback-display h4 {
+  margin: 0 0 15px 0;
+  color: #065f46;
+  font-weight: 700;
+  font-size: 1rem;
+}
+
+.feedback-content {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.feedback-content p {
+  margin: 0;
+  color: #166534;
+  line-height: 1.7;
+  font-weight: 500;
+}
+
+.feedback-meta {
+  display: flex;
+  gap: 15px;
+  align-items: center;
+  padding-top: 12px;
+  border-top: 1px solid #86efac;
+}
+
+.feedback-score {
+  display: inline-block;
+  background: white;
+  padding: 6px 14px;
+  border-radius: 8px;
+  color: #065f46;
+  font-weight: 700;
+  font-size: 0.9rem;
+  border: 1px solid #86efac;
+}
+
+.feedback-status {
+  display: inline-block;
+  padding: 6px 14px;
+  border-radius: 8px;
+  font-weight: 700;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.feedback-status.evaluated {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.feedback-status.pending {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.feedback-status.flagged {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+@media (max-width: 768px) {
+  .editor-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .char-count {
+    width: 100%;
+    text-align: center;
+  }
+
+  .answer-textarea {
+    min-height: 250px;
+    padding: 14px;
+    font-size: 0.95rem;
+  }
+
+  .guidelines {
+    padding: 14px;
+  }
+
+  .guidelines ul {
+    padding-left: 18px;
+  }
+
+  .feedback-meta {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

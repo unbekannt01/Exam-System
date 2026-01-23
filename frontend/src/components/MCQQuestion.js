@@ -1,8 +1,10 @@
-"use client"
+"use client";
 
 function MCQQuestion({ question, answer, onAnswerChange }) {
   return (
     <div className="mcq-question">
+      <div className="question-text">{question.question_text}</div>
+
       <div className="options-container">
         {question.options && question.options.length > 0 ? (
           question.options.map((option) => (
@@ -23,7 +25,7 @@ function MCQQuestion({ question, answer, onAnswerChange }) {
         )}
       </div>
     </div>
-  )
+  );
 }
 
-export default MCQQuestion
+export default MCQQuestion;

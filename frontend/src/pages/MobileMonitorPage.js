@@ -1,280 +1,369 @@
 /* eslint-disable no-unused-vars */
 "use client"
 
-import { useState, useEffect, useCallback } from "react"
-import { useParams, useSearchParams } from "react-router-dom"
+import { useState, useEffect, useCallback, useRef } from "react"
+import { useParams, useSearchParams, useNavigate } from "react-router-dom"
 import axios from "axios"
+// import "../styles/MobileMonitor.css"
 
 function MobileMonitorPage() {
   const { attemptId } = useParams()
   const [searchParams] = useSearchParams()
+  const navigate = useNavigate()
+  
+  // State
+  const [activeAttempts, setActiveAttempts] = useState([])
+  const [selectedAttemptId, setSelectedAttemptId] = useState(attemptId || null)
   const [cameraStream, setCameraStream] = useState(null)
+  const [screenCapture, setScreenCapture] = useState(null)
   const [attemptInfo, setAttemptInfo] = useState(null)
   const [violations, setViolations] = useState([])
+  const [recordingUrl, setRecordingUrl] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [lastUpdate, setLastUpdate] = useState(null)
-
+  const [activeTab, setActiveTab] = useState("camera") // camera, screen, recording
+  const [autoRefresh, setAutoRefresh] = useState(true)
+  
   const API_URL = process.env.REACT_APP_API_URL || "http://localhost:3001"
   const token = searchParams.get("token") || localStorage.getItem("token")
+  const refreshIntervalRef = useRef(null)
 
-  const fetchData = useCallback(async () => {
+  // Fetch all active attempts for student selector
+  const fetchActiveAttempts = useCallback(async () => {
     try {
-      // Fetch latest camera stream
-      const streamRes = await axios.get(`${API_URL}/api/admin/exam/attempt/${attemptId}/stream?limit=1`, {
+      const res = await axios.get(`${API_URL}/api/monitoring/active-attempts`, {
         headers: { Authorization: `Bearer ${token}` },
       })
-      if (streamRes.data.length > 0) {
-        setCameraStream(streamRes.data[0])
-        setLastUpdate(new Date())
+      setActiveAttempts(res.data || [])
+    } catch (err) {
+      console.error("[v0] Error fetching active attempts:", err)
+    }
+  }, [API_URL, token])
+
+  // Fetch attempt info
+  const fetchAttemptInfo = useCallback(async (attemptIdToUse) => {
+    if (!attemptIdToUse) return
+    try {
+      const res = await axios.get(`${API_URL}/api/admin/exam-attempt/${attemptIdToUse}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      setAttemptInfo(res.data)
+    } catch (err) {
+      console.error("[v0] Error fetching attempt info:", err)
+    }
+  }, [API_URL, token])
+
+  // Fetch camera stream
+  const fetchCameraStream = useCallback(async (attemptIdToUse) => {
+    if (!attemptIdToUse) return
+    try {
+      const res = await axios.get(`${API_URL}/api/admin/exam/attempt/${attemptIdToUse}/stream?limit=1`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      if (res.data.length > 0) {
+        setCameraStream(res.data[0])
       }
+    } catch (err) {
+      console.error("[v0] Error fetching camera stream:", err)
+    }
+  }, [API_URL, token])
 
-      // Fetch violations
-      const violationsRes = await axios.get(`${API_URL}/api/admin/exam-attempt/${attemptId}/violations`, {
+  // Fetch screen capture
+  const fetchScreenCapture = useCallback(async (attemptIdToUse) => {
+    if (!attemptIdToUse) return
+    try {
+      const res = await axios.get(`${API_URL}/api/admin/exam-attempt/${attemptIdToUse}/captures?limit=1`, {
         headers: { Authorization: `Bearer ${token}` },
       })
-      setViolations(violationsRes.data)
+      if (res.data.length > 0) {
+        setScreenCapture(res.data[res.data.length - 1])
+      }
+    } catch (err) {
+      console.error("[v0] Error fetching screen capture:", err)
+    }
+  }, [API_URL, token])
 
+  // Fetch violations
+  const fetchViolations = useCallback(async (attemptIdToUse) => {
+    if (!attemptIdToUse) return
+    try {
+      const res = await axios.get(`${API_URL}/api/admin/exam-attempt/${attemptIdToUse}/violations`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      setViolations(res.data || [])
+    } catch (err) {
+      console.error("[v0] Error fetching violations:", err)
+    }
+  }, [API_URL, token])
+
+  // Fetch live recording
+  const fetchRecording = useCallback(async (attemptIdToUse) => {
+    if (!attemptIdToUse) return
+    try {
+      const res = await axios.get(`${API_URL}/api/recordings/live-monitoring/${attemptIdToUse}`, {
+        headers: { Authorization: `Bearer ${token}` },
+        responseType: "blob",
+      })
+      const url = URL.createObjectURL(res.data)
+      setRecordingUrl(url)
+    } catch (err) {
+      console.error("[v0] Error fetching recording:", err)
+    }
+  }, [API_URL, token])
+
+  // Main data fetch
+  const fetchData = useCallback(async () => {
+    if (!selectedAttemptId) return
+    try {
+      await Promise.all([
+        fetchAttemptInfo(selectedAttemptId),
+        fetchCameraStream(selectedAttemptId),
+        fetchScreenCapture(selectedAttemptId),
+        fetchViolations(selectedAttemptId),
+        fetchRecording(selectedAttemptId),
+      ])
+      setLastUpdate(new Date())
       setLoading(false)
     } catch (err) {
-      console.error("[v0] Error fetching mobile monitor data:", err)
+      console.error("[v0] Error in fetchData:", err)
       setError("Failed to load monitoring data")
       setLoading(false)
     }
-  }, [API_URL, attemptId, token])
+  }, [selectedAttemptId, fetchAttemptInfo, fetchCameraStream, fetchScreenCapture, fetchViolations, fetchRecording])
 
+  // Initial load
   useEffect(() => {
-    fetchData()
-    const interval = setInterval(fetchData, 2000) // Refresh every 2 seconds
-    return () => clearInterval(interval)
-  }, [fetchData])
+    if (!token) {
+      setError("No authentication token found")
+      setLoading(false)
+      return
+    }
+    
+    fetchActiveAttempts()
+  }, [token, fetchActiveAttempts])
 
-  if (loading) {
-    return (
-      <div
-        style={{
-          minHeight: "100vh",
-          display: "flex",
-          justifyContent: "center",
-          alignItems: "center",
-          background: "linear-gradient(135deg, #667eea 0%, #764ba2 100%)",
-          color: "white",
-        }}
-      >
-        <div style={{ textAlign: "center" }}>
-          <div
-            style={{
-              width: "50px",
-              height: "50px",
-              border: "4px solid rgba(255,255,255,0.3)",
-              borderTop: "4px solid white",
-              borderRadius: "50%",
-              animation: "spin 1s linear infinite",
-              margin: "0 auto 20px",
-            }}
-          ></div>
-          <p>Loading monitor...</p>
-          <style>{`
-            @keyframes spin {
-              to { transform: rotate(360deg); }
-            }
-          `}</style>
-        </div>
-      </div>
-    )
-  }
+  // When selectedAttemptId changes, fetch data
+  useEffect(() => {
+    if (selectedAttemptId) {
+      setLoading(true)
+      fetchData()
+    }
+  }, [selectedAttemptId, fetchData])
 
-  if (error) {
+  // Auto-refresh interval
+  useEffect(() => {
+    if (autoRefresh && selectedAttemptId) {
+      refreshIntervalRef.current = setInterval(fetchData, 3000) // Refresh every 3 seconds
+      return () => {
+        if (refreshIntervalRef.current) clearInterval(refreshIntervalRef.current)
+      }
+    }
+  }, [autoRefresh, selectedAttemptId, fetchData])
+
+  if (error && !token) {
     return (
-      <div
-        style={{
-          minHeight: "100vh",
-          display: "flex",
-          justifyContent: "center",
-          alignItems: "center",
-          background: "#dc3545",
-          color: "white",
-          padding: "20px",
-          textAlign: "center",
-        }}
-      >
-        <div>
-          <h2>Error</h2>
-          <p>{error}</p>
-          <button
-            onClick={() => window.location.reload()}
-            style={{
-              background: "white",
-              color: "#dc3545",
-              border: "none",
-              padding: "10px 20px",
-              borderRadius: "6px",
-              marginTop: "20px",
-              cursor: "pointer",
-              fontWeight: "600",
-            }}
-          >
-            Retry
-          </button>
-        </div>
+      <div className="monitor-error">
+        <h2>Authentication Error</h2>
+        <p>{error}</p>
+        <button onClick={() => navigate("/login")}>Go to Login</button>
       </div>
     )
   }
 
   return (
-    <div
-      style={{
-        minHeight: "100vh",
-        background: "#1a1a2e",
-        color: "white",
-        padding: "15px",
-      }}
-    >
-      {/* Header */}
-      <div
-        style={{
-          background: "linear-gradient(135deg, #667eea 0%, #764ba2 100%)",
-          padding: "15px",
-          borderRadius: "12px",
-          marginBottom: "15px",
-          textAlign: "center",
-        }}
-      >
-        <h2 style={{ margin: 0, fontSize: "18px" }}>Live Monitor</h2>
+    <div className="mobile-monitor-container">
+      {/* Header with branding */}
+      <div className="monitor-header">
+        <div className="header-top">
+          <h1>Live Monitor</h1>
+          <button
+            className="refresh-badge"
+            onClick={() => setAutoRefresh(!autoRefresh)}
+            title={autoRefresh ? "Auto-refresh enabled" : "Auto-refresh disabled"}
+          >
+            {autoRefresh ? "🔄 Auto" : "⏸ Manual"}
+          </button>
+        </div>
         {lastUpdate && (
-          <p style={{ margin: "5px 0 0", fontSize: "12px", opacity: 0.8 }}>
-            Last update: {lastUpdate.toLocaleTimeString()}
-          </p>
+          <p className="last-update">Last update: {lastUpdate.toLocaleTimeString()}</p>
         )}
       </div>
 
-      {/* Camera Feed */}
-      <div
-        style={{
-          background: "#16213e",
-          borderRadius: "12px",
-          overflow: "hidden",
-          marginBottom: "15px",
-        }}
-      >
-        <div
-          style={{
-            background: "#0f3460",
-            padding: "10px 15px",
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-          }}
-        >
-          <span style={{ fontWeight: "600", fontSize: "14px" }}>Camera Feed</span>
-          <span
-            style={{
-              background: cameraStream ? "#10b981" : "#ef4444",
-              padding: "4px 10px",
-              borderRadius: "20px",
-              fontSize: "11px",
-              fontWeight: "600",
+      {/* Student Selector */}
+      <div className="student-selector-section">
+        <label>Select Student</label>
+        {activeAttempts.length === 0 ? (
+          <div className="no-students">
+            {loading ? "Loading students..." : "No active attempts"}
+          </div>
+        ) : (
+          <select
+            value={selectedAttemptId || ""}
+            onChange={(e) => {
+              setSelectedAttemptId(e.target.value)
+              setLoading(true)
             }}
+            className="student-select"
           >
-            {cameraStream ? "LIVE" : "OFFLINE"}
-          </span>
-        </div>
-        <div
-          style={{
-            aspectRatio: "4/3",
-            background: "#000",
-            display: "flex",
-            justifyContent: "center",
-            alignItems: "center",
-          }}
-        >
-          {cameraStream?.stream_data ? (
-            <img
-              src={cameraStream.stream_data || "/placeholder.svg"}
-              alt="Student Camera"
-              style={{ width: "100%", height: "100%", objectFit: "contain" }}
-            />
-          ) : (
-            <p style={{ color: "#666" }}>Waiting for camera...</p>
-          )}
-        </div>
+            <option value="">-- Select a student --</option>
+            {activeAttempts.map((attempt) => (
+              <option key={attempt.id} value={attempt.id}>
+                {attempt.student_name || attempt.student_email} ({attempt.exam_name})
+              </option>
+            ))}
+          </select>
+        )}
       </div>
 
-      {/* Violations */}
-      <div
-        style={{
-          background: "#16213e",
-          borderRadius: "12px",
-          overflow: "hidden",
-        }}
-      >
-        <div
-          style={{
-            background: "#0f3460",
-            padding: "10px 15px",
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-          }}
-        >
-          <span style={{ fontWeight: "600", fontSize: "14px" }}>Violations</span>
-          <span
-            style={{
-              background: violations.length > 0 ? "#ef4444" : "#10b981",
-              padding: "4px 10px",
-              borderRadius: "20px",
-              fontSize: "11px",
-              fontWeight: "600",
-            }}
-          >
-            {violations.length}
-          </span>
+      {/* Student Info */}
+      {attemptInfo && (
+        <div className="student-info-card">
+          <div className="info-row">
+            <span className="info-label">Student:</span>
+            <span className="info-value">{attemptInfo.student_name}</span>
+          </div>
+          <div className="info-row">
+            <span className="info-label">Exam:</span>
+            <span className="info-value">{attemptInfo.exam_name}</span>
+          </div>
+          <div className="info-row">
+            <span className="info-label">Time Remaining:</span>
+            <span className="info-value">{attemptInfo.time_remaining || "N/A"}</span>
+          </div>
+          <div className="info-row">
+            <span className="info-label">Questions:</span>
+            <span className="info-value">
+              {attemptInfo.current_question}/{attemptInfo.total_questions}
+            </span>
+          </div>
         </div>
-        <div style={{ padding: "10px", maxHeight: "200px", overflowY: "auto" }}>
-          {violations.length === 0 ? (
-            <p style={{ textAlign: "center", color: "#10b981", padding: "20px 0" }}>No violations detected</p>
-          ) : (
-            violations.map((v, idx) => (
-              <div
-                key={idx}
-                style={{
-                  background: "#0f3460",
-                  padding: "10px",
-                  borderRadius: "8px",
-                  marginBottom: "8px",
-                  borderLeft: "3px solid #ef4444",
-                }}
-              >
-                <div style={{ fontWeight: "600", fontSize: "13px", textTransform: "uppercase" }}>
-                  {(v.violation_type || "").replace(/_/g, " ")}
-                </div>
-                <div style={{ fontSize: "11px", color: "#999", marginTop: "4px" }}>
-                  {new Date(v.created_at).toLocaleTimeString()}
-                </div>
+      )}
+
+      {selectedAttemptId && (
+        <>
+          {/* Tab Navigation */}
+          <div className="tab-navigation">
+            <button
+              className={`tab-btn ${activeTab === "camera" ? "active" : ""}`}
+              onClick={() => setActiveTab("camera")}
+            >
+              📷 Camera
+            </button>
+            <button
+              className={`tab-btn ${activeTab === "screen" ? "active" : ""}`}
+              onClick={() => setActiveTab("screen")}
+            >
+              🖥️ Screen
+            </button>
+            <button
+              className={`tab-btn ${activeTab === "recording" ? "active" : ""}`}
+              onClick={() => setActiveTab("recording")}
+            >
+              🎥 Recording
+            </button>
+          </div>
+
+          {/* Camera Tab */}
+          {activeTab === "camera" && (
+            <div className="feed-container">
+              <div className="feed-header">
+                <span>Camera Feed</span>
+                <span className={`status-badge ${cameraStream ? "live" : "offline"}`}>
+                  {cameraStream ? "🔴 LIVE" : "⚫ OFFLINE"}
+                </span>
               </div>
-            ))
+              <div className="feed-display">
+                {cameraStream?.stream_data ? (
+                  <img src={cameraStream.stream_data} alt="Student Camera" />
+                ) : loading ? (
+                  <div className="spinner"></div>
+                ) : (
+                  <p>Waiting for camera feed...</p>
+                )}
+              </div>
+            </div>
           )}
-        </div>
-      </div>
 
-      {/* Refresh Button */}
-      <button
-        onClick={fetchData}
-        style={{
-          width: "100%",
-          background: "linear-gradient(135deg, #667eea 0%, #764ba2 100%)",
-          color: "white",
-          border: "none",
-          padding: "15px",
-          borderRadius: "12px",
-          marginTop: "15px",
-          fontSize: "16px",
-          fontWeight: "600",
-          cursor: "pointer",
-        }}
-      >
-        Refresh Now
-      </button>
+          {/* Screen Tab */}
+          {activeTab === "screen" && (
+            <div className="feed-container">
+              <div className="feed-header">
+                <span>Screen Capture</span>
+                <span className={`status-badge ${screenCapture ? "live" : "offline"}`}>
+                  {screenCapture ? "🔴 CAPTURED" : "⚫ NONE"}
+                </span>
+              </div>
+              <div className="feed-display">
+                {screenCapture?.capture_data ? (
+                  <img src={screenCapture.capture_data} alt="Screen Capture" />
+                ) : loading ? (
+                  <div className="spinner"></div>
+                ) : (
+                  <p>No screen captures yet...</p>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Recording Tab */}
+          {activeTab === "recording" && (
+            <div className="feed-container">
+              <div className="feed-header">
+                <span>Live Recording</span>
+                <span className="status-badge live">🎥 VIDEO</span>
+              </div>
+              <div className="feed-display video-player">
+                {recordingUrl ? (
+                  <video controls autoPlay muted className="recording-video">
+                    <source src={recordingUrl} type="video/mp4" />
+                    Your browser does not support video playback
+                  </video>
+                ) : loading ? (
+                  <div className="spinner"></div>
+                ) : (
+                  <p>Recording not available yet...</p>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Violations Section */}
+          <div className="violations-section">
+            <div className="violations-header">
+              <span>Violations Detected</span>
+              <span className={`violation-count ${violations.length > 0 ? "alert" : "safe"}`}>
+                {violations.length}
+              </span>
+            </div>
+            <div className="violations-list">
+              {violations.length === 0 ? (
+                <p className="no-violations">✓ No violations detected</p>
+              ) : (
+                violations.slice(0, 5).map((v, idx) => (
+                  <div key={idx} className="violation-item">
+                    <div className="violation-type">{(v.violation_type || "").replace(/_/g, " ")}</div>
+                    <div className="violation-time">{new Date(v.created_at).toLocaleTimeString()}</div>
+                  </div>
+                ))
+              )}
+              {violations.length > 5 && (
+                <p className="more-violations">+{violations.length - 5} more violations</p>
+              )}
+            </div>
+          </div>
+
+          {/* Action Buttons */}
+          <div className="action-buttons">
+            <button onClick={fetchData} className="btn-refresh">
+              🔄 Refresh Now
+            </button>
+            <button onClick={() => navigate("/admin")} className="btn-dashboard">
+              📊 Full Dashboard
+            </button>
+          </div>
+        </>
+      )}
     </div>
   )
 }

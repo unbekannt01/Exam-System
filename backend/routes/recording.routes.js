@@ -49,12 +49,12 @@ router.post("/upload-recording", verifyTokenAndSession, upload.single("video"), 
   }
 })
 
-// Get recording by attempt ID
-router.get("/recording/:attemptId", verifyTokenAndSession, async (req, res) => {
+// Get single recording by attempt ID
+router.get("/:attemptId", verifyTokenAndSession, async (req, res) => {
   try {
     const { attemptId } = req.params
 
-    const result = await pool.query("SELECT * FROM video_recordings WHERE exam_attempt_id = $1", [attemptId])
+    const result = await pool.query("SELECT * FROM video_recordings WHERE exam_attempt_id = $1 LIMIT 1", [attemptId])
 
     if (result.rows.length === 0) {
       return res.status(404).json({ error: "Recording not found" })
@@ -63,40 +63,42 @@ router.get("/recording/:attemptId", verifyTokenAndSession, async (req, res) => {
     const recording = result.rows[0]
 
     res.set({
-      "Content-Type": recording.mime_type,
+      "Content-Type": recording.mime_type || "video/mp4",
       "Content-Length": recording.video_size,
     })
 
     res.send(recording.video_data)
   } catch (error) {
+    console.error("[v0] Error fetching recording:", error)
     res.status(500).json({ error: error.message })
   }
 })
 
-// List recordings for exam attempt
-router.get("/recordings/attempt/:attemptId", verifyTokenAndSession, async (req, res) => {
+// List all recordings for exam attempt
+router.get("/attempt/:attemptId", verifyTokenAndSession, async (req, res) => {
   try {
     const { attemptId } = req.params
 
     const result = await pool.query(
-      "SELECT id, exam_attempt_id, recording_type, video_size, duration_seconds, created_at FROM video_recordings WHERE exam_attempt_id = $1",
+      "SELECT id, exam_attempt_id, recording_type, video_size, duration_seconds, created_at FROM video_recordings WHERE exam_attempt_id = $1 ORDER BY created_at DESC",
       [attemptId],
     )
 
     res.json(result.rows)
   } catch (error) {
+    console.error("[v0] Error listing recordings:", error)
     res.status(500).json({ error: error.message })
   }
 })
 
-// Live monitoring route
-router.get("/live-monitoring/:examAttemptId", verifyTokenAndSession, async (req, res) => {
+// Live monitoring route - get most recent recording
+router.get("/live-monitoring/:attemptId", verifyTokenAndSession, async (req, res) => {
   try {
-    const { examAttemptId } = req.params
+    const { attemptId } = req.params
 
     const result = await pool.query(
-      "SELECT video_data, mime_type FROM video_recordings WHERE exam_attempt_id = $1",
-      [examAttemptId],
+      "SELECT video_data, mime_type, video_size FROM video_recordings WHERE exam_attempt_id = $1 ORDER BY created_at DESC LIMIT 1",
+      [attemptId],
     )
 
     if (result.rows.length === 0) {
@@ -106,12 +108,13 @@ router.get("/live-monitoring/:examAttemptId", verifyTokenAndSession, async (req,
     const recording = result.rows[0]
 
     res.set({
-      "Content-Type": recording.mime_type,
-      "Content-Length": recording.video_data.length,
+      "Content-Type": recording.mime_type || "video/mp4",
+      "Content-Length": recording.video_size,
     })
 
     res.send(recording.video_data)
   } catch (error) {
+    console.error("[v0] Error fetching live monitoring:", error)
     res.status(500).json({ error: error.message })
   }
 })

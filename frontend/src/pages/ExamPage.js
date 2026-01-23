@@ -35,63 +35,179 @@ function ExamPage({ user }) {
   const API_URL = process.env.REACT_APP_API_URL || "http://localhost:3001"
   const token = localStorage.getItem("token")
 
+  // Check if media devices are available
+  const checkMediaDevices = useCallback(async () => {
+    try {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        throw new Error("Media devices not supported on this browser")
+      }
+      return true
+    } catch (err) {
+      console.error("[v0] Media devices check failed:", err)
+      return false
+    }
+  }, [])
+
+  // Get available video/audio devices
+  const getDevices = useCallback(async () => {
+    try {
+      const devices = await navigator.mediaDevices.enumerateDevices()
+      const videoDevices = devices.filter((d) => d.kind === "videoinput")
+      const audioDevices = devices.filter((d) => d.kind === "audioinput")
+      console.log(`[v0] Found ${videoDevices.length} camera(s) and ${audioDevices.length} microphone(s)`)
+      return { videoDevices, audioDevices }
+    } catch (err) {
+      console.error("[v0] Error enumerating devices:", err)
+      return { videoDevices: [], audioDevices: [] }
+    }
+  }, [])
+
+  // Stop all existing streams before requesting new ones
+  const stopExistingStreams = useCallback(() => {
+    Object.values(streamsRef.current).forEach((stream) => {
+      if (stream) {
+        stream.getTracks().forEach((track) => {
+          track.stop()
+        })
+      }
+    })
+    streamsRef.current = { screen: null, camera: null, audio: null }
+    console.log("[v0] Stopped all existing streams")
+  }, [])
+
   const requestAllPermissions = useCallback(async () => {
     try {
+      // Check if already have all permissions
       if (permissionsRef.current.screenshare && permissionsRef.current.camera && permissionsRef.current.mic) {
-        console.log("[v0] Permissions already cached from previous request")
+        console.log("[v0] All permissions already granted from previous request")
         setPermissionsGranted(true)
         setShowPermissionModal(false)
         setShowCountdown(true)
         return true
       }
 
-      console.log("[v0] Requesting permissions: screenshare, camera, microphone")
+      console.log("[v0] Starting permission request sequence")
 
-      // Request camera and microphone first - keep streams
-      try {
-        const camStream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: "user", width: 640, height: 480 },
-          audio: true,
-        })
-        streamsRef.current.camera = new MediaStream(camStream.getVideoTracks())
-        streamsRef.current.audio = new MediaStream(camStream.getAudioTracks())
-        permissionsRef.current.camera = true
-        permissionsRef.current.mic = true
-        console.log("[v0] Camera and microphone permissions granted and streams stored")
-      } catch (err) {
-        console.error("[v0] Camera/Mic permission denied:", err.message)
-        throw new Error("Camera and microphone permissions required")
+      // Step 1: Check media devices support
+      const devicesAvailable = await checkMediaDevices()
+      if (!devicesAvailable) {
+        throw new Error("Media devices not supported on this browser/device")
       }
 
-      // Request screen share - keep stream
+      // Step 2: Check for available devices - camera is required, mic is optional
+      const { videoDevices, audioDevices } = await getDevices()
+      if (videoDevices.length === 0) {
+        throw new Error("No camera found. Please connect a camera and try again.")
+      }
+      console.log(`[v0] Found ${audioDevices.length} microphone(s) available`)
+
+      // Step 3: Stop any existing streams to avoid conflicts
+      stopExistingStreams()
+
+      // Step 4: Request camera first (REQUIRED)
+      console.log("[v0] Requesting camera access (required)...")
+      let cameraGranted = false
+      let micGranted = false
+
+      // Try camera with simple constraints
+      try {
+        const videoStream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            width: { ideal: 640 },
+            height: { ideal: 480 },
+            facingMode: "user",
+          },
+        })
+        streamsRef.current.camera = videoStream
+        cameraGranted = true
+        console.log("[v0] Camera permission granted successfully")
+      } catch (videoErr) {
+        console.error("[v0] Camera permission failed:", videoErr.name, videoErr.message)
+        throw new Error(`Camera access failed: ${videoErr.message}. Make sure camera is not in use by another app.`)
+      }
+
+      // Step 5: Request microphone (OPTIONAL) - don't fail if this doesn't work
+      if (audioDevices.length > 0) {
+        console.log("[v0] Requesting microphone access (optional)...")
+        try {
+          // Try with simple audio constraints first
+          const audioStream = await navigator.mediaDevices.getUserMedia({
+            audio: true,
+            video: false,
+          })
+          streamsRef.current.audio = audioStream
+          micGranted = true
+          console.log("[v0] Microphone permission granted successfully")
+        } catch (audioErr) {
+          console.warn("[v0] Microphone permission not available:", audioErr.name)
+          // Microphone is optional, so we continue without it
+          micGranted = false
+        }
+      } else {
+        console.log("[v0] No microphone devices found, skipping microphone request")
+      }
+
+      permissionsRef.current.camera = cameraGranted
+      permissionsRef.current.mic = micGranted
+
+      // Only camera is required - microphone is optional
+      if (!cameraGranted) {
+        throw new Error("Camera access is required to proceed with the exam.")
+      }
+
+      // Step 5: Request screen share
+      console.log("[v0] Requesting screen sharing access...")
       try {
         const displayStream = await navigator.mediaDevices.getDisplayMedia({
-          video: { mediaSource: "screen", cursor: "always" },
-          audio: true,
+          video: {
+            cursor: "always",
+          },
+          audio: false,
         })
+
         streamsRef.current.screen = displayStream
         permissionsRef.current.screenshare = true
-        console.log("[v0] Screenshare permission granted and stream stored")
-      } catch (err) {
-        console.error("[v0] Screenshare permission denied:", err.message)
-        throw new Error("Screenshare permission required")
+
+        // Stop screen share stream immediately since we'll restart it for recording
+        displayStream.getTracks().forEach((track) => track.stop())
+
+        console.log("[v0] Screen sharing permission granted")
+      } catch (screenErr) {
+        console.error("[v0] Screen sharing permission denied:", screenErr.name)
+        throw new Error("Screen sharing access required. Please select a screen to share.")
       }
 
+      // All permissions granted successfully
       console.log("[v0] All permissions granted successfully")
+      permissionsRef.current.screenshare = true
+      permissionsRef.current.camera = true
+      permissionsRef.current.mic = true
+
       setPermissionsGranted(true)
       setShowPermissionModal(false)
       setShowCountdown(true)
       return true
     } catch (err) {
-      console.error("[v0] Permission error:", err.message)
-      alert(
-        `Permission Error: ${err.message}\n\nPlease allow camera, microphone, and screenshare access to take this exam.`,
-      )
+      console.error("[v0] Permission request failed:", err.message)
+
+      // Provide helpful error messages
+      let userMessage = `Permission Error: ${err.message}`
+
+      if (err.name === "NotAllowedError") {
+        userMessage += "\n\nMake sure:\n✓ You selected a screen to share\n✓ Camera is not in use by another app\n✓ You clicked 'Allow' in the permission prompt"
+      } else if (err.name === "NotFoundError") {
+        userMessage += "\n\nNo camera or microphone found. Please connect them and try again."
+      }
+
+      // Stop any partial streams on error
+      stopExistingStreams()
+
+      alert(userMessage)
       setPermissionRequestCount((prev) => prev + 1)
       setShowPermissionModal(true)
       return false
     }
-  }, [])
+  }, [checkMediaDevices, getDevices, stopExistingStreams])
 
   useEffect(() => {
     if (!showCountdown) return
@@ -484,88 +600,107 @@ function ExamPage({ user }) {
           justifyContent: "center",
           alignItems: "center",
           minHeight: "100vh",
-          background: "linear-gradient(135deg, #667eea 0%, #764ba2 100%)",
+          background: "linear-gradient(135deg, #0ea5e9 0%, #06b6d4 100%)",
+          padding: "20px",
         }}
       >
         <div
           style={{
             background: "white",
-            padding: "40px",
-            borderRadius: "12px",
-            maxWidth: "500px",
+            padding: "50px",
+            borderRadius: "20px",
+            maxWidth: "600px",
             textAlign: "center",
-            boxShadow: "0 20px 60px rgba(0, 0, 0, 0.3)",
+            boxShadow: "0 25px 80px rgba(0, 0, 0, 0.25)",
           }}
         >
-          <h2 style={{ color: "#667eea", marginBottom: "20px" }}>Permissions Required</h2>
-          <p style={{ color: "#666", marginBottom: "20px", lineHeight: "1.6" }}>
-            To take this exam, we need access to your camera, microphone, screen, and full screen mode for proctoring
-            purposes.
-            {permissionRequestCount > 0 && ` (Attempt ${permissionRequestCount + 1})`}
+          <div
+            style={{
+              fontSize: "3rem",
+              marginBottom: "20px",
+              color: "#0ea5e9",
+            }}
+          >
+            🔐
+          </div>
+          <h2 style={{ color: "#0d47a1", marginBottom: "15px", fontSize: "1.8rem", fontWeight: "700" }}>
+            Exam Permissions Required
+          </h2>
+          <p style={{ color: "#555", marginBottom: "25px", lineHeight: "1.6", fontSize: "1rem" }}>
+            To ensure exam integrity, we require access to your camera and screen. Microphone is optional.
+            {permissionRequestCount > 0 && <span style={{ display: "block", marginTop: "10px" }}>Attempt {permissionRequestCount + 1}</span>}
           </p>
           <div
             style={{
-              background: "#f8f9fa",
-              padding: "15px",
-              borderRadius: "8px",
-              marginBottom: "20px",
+              background: "#f0f9ff",
+              padding: "20px",
+              borderRadius: "12px",
+              marginBottom: "25px",
               fontSize: "14px",
-              color: "#555",
+              color: "#333",
+              border: "1px solid #0ea5e9",
+              textAlign: "left",
             }}
           >
-            <strong>Why do we need this?</strong>
-            <ul style={{ textAlign: "left", marginTop: "10px", paddingLeft: "20px" }}>
-              <li>Camera: For identity verification and monitoring during exam</li>
-              <li>Microphone: To detect audio irregularities</li>
-              <li>Screenshare: To monitor your screen activity</li>
-              <li style={{ color: "#dc2626", fontWeight: "600" }}>Full Screen: Required - prevents tab switching</li>
+            <strong style={{ color: "#0d47a1", display: "block", marginBottom: "12px" }}>What we need:</strong>
+            <ul style={{ margin: "0", paddingLeft: "20px" }}>
+              <li style={{ marginBottom: "8px" }}>📷 <strong>Camera (Required):</strong> Identity verification and monitoring</li>
+              <li style={{ marginBottom: "8px" }}>🎤 <strong>Microphone (Optional):</strong> Audio monitoring (can be skipped)</li>
+              <li style={{ marginBottom: "8px" }}>🖥️ <strong>Screen Share (Required):</strong> Monitor your activity</li>
+              <li>🖱️ <strong>Full Screen (Required):</strong> Prevents tab switching and distractions</li>
             </ul>
           </div>
           <div
             style={{
-              background: "#fef3c7",
-              padding: "12px",
-              borderRadius: "8px",
-              marginBottom: "20px",
-              fontSize: "13px",
-              color: "#92400e",
+              background: "#fef08a",
+              padding: "15px",
+              borderRadius: "12px",
+              marginBottom: "25px",
+              fontSize: "14px",
+              color: "#7c2d12",
               border: "1px solid #fbbf24",
             }}
           >
-            <strong>Important:</strong> After granting permissions, a 10-second countdown will begin and the exam will
-            automatically enter full screen mode.
+            ⏱️ <strong>Tip:</strong> After permissions are granted, a 10-second countdown begins before the exam starts.
           </div>
-          <button
-            onClick={requestAllPermissions}
-            style={{
-              background: "linear-gradient(135deg, #667eea 0%, #764ba2 100%)",
-              color: "white",
-              padding: "12px 32px",
-              border: "none",
-              borderRadius: "6px",
-              fontSize: "16px",
-              fontWeight: "600",
-              cursor: "pointer",
-              marginRight: "10px",
-            }}
-          >
-            Grant Permissions
-          </button>
-          <button
-            onClick={() => navigate("/student")}
-            style={{
-              background: "#6c757d",
-              color: "white",
-              padding: "12px 32px",
-              border: "none",
-              borderRadius: "6px",
-              fontSize: "16px",
-              fontWeight: "600",
-              cursor: "pointer",
-            }}
-          >
-            Cancel
-          </button>
+          <div style={{ display: "flex", gap: "12px", justifyContent: "center" }}>
+            <button
+              onClick={requestAllPermissions}
+              style={{
+                background: "linear-gradient(135deg, #0ea5e9 0%, #06b6d4 100%)",
+                color: "white",
+                padding: "14px 40px",
+                border: "none",
+                borderRadius: "10px",
+                fontSize: "16px",
+                fontWeight: "600",
+                cursor: "pointer",
+                transition: "transform 0.2s",
+              }}
+              onMouseEnter={(e) => (e.target.style.transform = "scale(1.05)")}
+              onMouseLeave={(e) => (e.target.style.transform = "scale(1)")}
+            >
+              ✓ Grant Permissions
+            </button>
+            <button
+              onClick={() => navigate("/student")}
+              style={{
+                background: "#e5e7eb",
+                color: "#374151",
+                padding: "14px 40px",
+                border: "none",
+                borderRadius: "10px",
+                fontSize: "16px",
+                fontWeight: "600",
+                cursor: "pointer",
+                transition: "transform 0.2s",
+              }}
+              onMouseEnter={(e) => (e.target.style.transform = "scale(1.05)")}
+              onMouseLeave={(e) => (e.target.style.transform = "scale(1)")}
+            >
+              Cancel
+            </button>
+          </div>
         </div>
       </div>
     )
